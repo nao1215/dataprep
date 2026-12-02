@@ -1,0 +1,34 @@
+// Public API of dataprep, from `gleam export package-interface`.
+// Regenerate with `python3 scripts/public_api.py update` and review the diff:
+// a removed or changed line breaks callers, and so does a new constructor.
+
+module dataprep
+  type alias Validator(a, b) = fn(a) -> Result(a, non_empty_list.NonEmptyList(b))
+  fn all(List(fn(a) -> Result(a, non_empty_list.NonEmptyList(b)))) -> fn(a) -> Result(a, non_empty_list.NonEmptyList(b))
+  fn alt(first: fn(a) -> Result(a, non_empty_list.NonEmptyList(b)), second: fn(a) -> Result(a, non_empty_list.NonEmptyList(b))) -> fn(a) -> Result(a, non_empty_list.NonEmptyList(b))
+  fn and_then(first: fn(a) -> Result(a, non_empty_list.NonEmptyList(b)), then: fn(a) -> Result(a, non_empty_list.NonEmptyList(b))) -> fn(a) -> Result(a, non_empty_list.NonEmptyList(b))
+  fn both(first: fn(a) -> Result(a, non_empty_list.NonEmptyList(b)), second: fn(a) -> Result(a, non_empty_list.NonEmptyList(b))) -> fn(a) -> Result(a, non_empty_list.NonEmptyList(b))
+  fn check(fn(a) -> Result(Nil, b)) -> fn(a) -> Result(a, non_empty_list.NonEmptyList(b))
+  fn collapse_space(String) -> String
+  fn collapse_unicode_space(String) -> String
+  fn collect(List(Result(a, non_empty_list.NonEmptyList(b)))) -> Result(List(a), non_empty_list.NonEmptyList(b))
+  fn each(fn(a) -> Result(a, non_empty_list.NonEmptyList(b))) -> fn(List(a)) -> Result(List(a), non_empty_list.NonEmptyList(b))
+  fn full_match(pattern: String, error: a) -> Result(fn(String) -> Result(String, non_empty_list.NonEmptyList(a)), gleam/regexp.CompileError)
+  fn map2(Result(a, non_empty_list.NonEmptyList(b)), Result(c, non_empty_list.NonEmptyList(b)), with: fn(a, c) -> d) -> Result(d, non_empty_list.NonEmptyList(b))
+  fn map3(Result(a, non_empty_list.NonEmptyList(b)), Result(c, non_empty_list.NonEmptyList(b)), Result(d, non_empty_list.NonEmptyList(b)), with: fn(a, c, d) -> e) -> Result(e, non_empty_list.NonEmptyList(b))
+  fn map4(Result(a, non_empty_list.NonEmptyList(b)), Result(c, non_empty_list.NonEmptyList(b)), Result(d, non_empty_list.NonEmptyList(b)), Result(e, non_empty_list.NonEmptyList(b)), with: fn(a, c, d, e) -> f) -> Result(f, non_empty_list.NonEmptyList(b))
+  fn map5(Result(a, non_empty_list.NonEmptyList(b)), Result(c, non_empty_list.NonEmptyList(b)), Result(d, non_empty_list.NonEmptyList(b)), Result(e, non_empty_list.NonEmptyList(b)), Result(f, non_empty_list.NonEmptyList(b)), with: fn(a, c, d, e, f) -> g) -> Result(g, non_empty_list.NonEmptyList(b))
+  fn map_error(fn(a) -> Result(a, non_empty_list.NonEmptyList(b)), with: fn(b) -> c) -> fn(a) -> Result(a, non_empty_list.NonEmptyList(c))
+  fn matches(pattern: gleam/regexp.Regexp, error: a) -> fn(String) -> Result(String, non_empty_list.NonEmptyList(a))
+  fn max_float(maximum: Float, error: a) -> fn(Float) -> Result(Float, non_empty_list.NonEmptyList(a))
+  fn max_int(maximum: Int, error: a) -> fn(Int) -> Result(Int, non_empty_list.NonEmptyList(a))
+  fn max_length(maximum: Int, error: a) -> fn(String) -> Result(String, non_empty_list.NonEmptyList(a))
+  fn min_float(minimum: Float, error: a) -> fn(Float) -> Result(Float, non_empty_list.NonEmptyList(a))
+  fn min_int(minimum: Int, error: a) -> fn(Int) -> Result(Int, non_empty_list.NonEmptyList(a))
+  fn min_length(minimum: Int, error: a) -> fn(String) -> Result(String, non_empty_list.NonEmptyList(a))
+  fn not_blank(a) -> fn(String) -> Result(String, non_empty_list.NonEmptyList(a))
+  fn not_empty(a) -> fn(String) -> Result(String, non_empty_list.NonEmptyList(a))
+  fn one_of(allowed: non_empty_list.NonEmptyList(a), error: b) -> fn(a) -> Result(a, non_empty_list.NonEmptyList(b))
+  fn optional(fn(a) -> Result(a, non_empty_list.NonEmptyList(b))) -> fn(gleam/option.Option(a)) -> Result(gleam/option.Option(a), non_empty_list.NonEmptyList(b))
+  fn parse_float(String) -> Result(Float, Nil)
+  fn predicate(fn(a) -> Bool, otherwise: b) -> fn(a) -> Result(a, non_empty_list.NonEmptyList(b))
