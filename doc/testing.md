@@ -6,6 +6,10 @@
 
 `test/dataprep/*_test.gleam` checks the functions of `dataprep` with fixed inputs and expected outputs, including the edge cases of `parse_float` (overflowing exponents, negative zero, the strict grammar), the whitespace sets of `collapse_space` and `collapse_unicode_space`, and the anchoring of `full_match`. `cookbook_test.gleam` builds small parsers from `dataprep` and the standard library, `integration_pipeline_test.gleam` validates a whole form, and `readme_test.gleam` runs the README examples.
 
+## Public API
+
+`test/public_api.txt` lists every public type, constructor, constant and function signature, written by `scripts/public_api.py` from `gleam export package-interface`. CI and `just public-api-check` fail when the API no longer matches the file, so a removed function, a changed signature or a new constructor shows up in review. After an intended change, run `just public-api-update` and commit the file.
+
 ## Laws
 
 `test/dataprep/laws_test.gleam` asserts the combinator laws over several representative inputs: accumulation in `both`, `all` and `mapN`, short-circuit in `and_then`, and error order. A change that swaps accumulation for short-circuit fails on the law, not on one example.
