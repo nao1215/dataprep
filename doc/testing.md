@@ -30,11 +30,11 @@
 
 `gleam run -m metamon/mutation` changes one operator, `!` or boolean literal in `src/dataprep.gleam` at a time and runs `gleam test --target erlang` on each change. `.github/workflows/mutation.yml` mutates the module on every pull request that changes it and fails on a survivor that `doc/mutation/baseline.json` does not list; the weekly run does the same.
 
-The first run (2026-11-27) scored 61.2%. Tests were then added for `(*ACCEPT)` inside a group, a lookahead, `(*pla:` and `(*atomic:`, and for a start verb with a 9 in its value, and the score rose to 79.1%. On 2026-12-23 a pattern that compiles alone but is too large once `full_match` wraps it was added, and the score rose to 80.6%. The 13 survivors left change nothing on Erlang: the grammar check of `parse_float` (6), whose rejects `float.parse` and the integer path reject again; the `\Q` flag (3) and the start value of the recursion flag (1) of `full_match`, which only add `\E` or an unused copy that PCRE ignores; the group-or-verb test of `(*name:` (2), because a verb keeps its own `)`; and the upper bound `Z` of start verb names (1), since no start verb has a `Z`. Several of them change the result on JavaScript, which the tests check on that target.
+The first run (2026-11-27) scored 61.2%. Tests were then added for `(*ACCEPT)` inside a group, a lookahead, `(*pla:` and `(*atomic:`, and for a start verb with a 9 in its value, and the score rose to 79.1%. On 2026-12-23 a pattern that compiles alone but is too large once `full_match` wraps it was added, and the score rose to 80.6%. The rewriter of `full_match` then moved from strings to a list of codepoints, with tests for a lone `\` and a lone `E` in a `\Q` quote and for characters that join their neighbour into one grapheme, and the score rose to 84.5%. The 11 survivors left change nothing on Erlang: the grammar check of `parse_float` (6), whose rejects `float.parse` and the integer path reject again; the `\Q` flag of `full_match` (3), which only adds an `\E` that PCRE ignores; the flag that stops `[:` from searching a class again for a `:]` it does not have (1), which only saves time; and the upper bound `Z` of start verb names (1), since no start verb has a `Z`. Several of them change the result on JavaScript, which the tests check on that target.
 
 <!-- mutation:start -->
 | Module | Killed | Lived | Timed out | Score |
 |---|---:|---:|---:|---:|
-| `dataprep` | 54 | 13 | 0 | 80.6% |
-| all | 54 | 13 | 0 | 80.6% |
+| `dataprep` | 60 | 11 | 0 | 84.5% |
+| all | 60 | 11 | 0 | 84.5% |
 <!-- mutation:end -->
