@@ -23,6 +23,7 @@
 //// ```
 ////
 
+import gleam/bit_array
 import gleam/bool
 import gleam/float
 import gleam/int
@@ -669,9 +670,9 @@ pub fn full_match(
       regexp.CompileError(
         error: wrapped_error.error,
         byte_index: int.clamp(
-          wrapped_error.byte_index - string.byte_size(prefix),
+          wrapped_error.byte_index - bit_array.byte_size(<<prefix:utf8>>),
           min: 0,
-          max: string.byte_size(pattern),
+          max: bit_array.byte_size(<<pattern:utf8>>),
         ),
       )
     }),
