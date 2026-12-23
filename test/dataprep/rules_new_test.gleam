@@ -239,6 +239,18 @@ pub fn min_max_float_combined_test() -> Nil {
   assert result.is_error(validator_under_test(100.1))
 }
 
+pub fn full_match_too_large_when_wrapped_points_into_the_pattern_test() -> Nil {
+  // It compiles alone on Erlang, but `(?R)` adds a second copy of the pattern
+  // and the two are too large. PCRE reports the start of the wrapped pattern
+  // or, before OTP 28, its end; both must land in the caller's pattern.
+  let pattern = string.repeat("(a)", times: 4500) <> "(?R)?"
+  assert case dataprep.full_match(pattern: pattern, error: BadFormat) {
+    Error(regexp.CompileError(byte_index:, ..)) ->
+      byte_index == 0 || byte_index == string.length(pattern)
+    Ok(_) -> False
+  }
+}
+
 // --- full_match: pattern injection and the real end ---
 //
 // The pattern was spliced into `^(?:` <> pattern <> `)$`, so a pattern
