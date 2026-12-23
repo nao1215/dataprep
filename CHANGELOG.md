@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.28.1] - 2026-12-23
+
 ### Fixed
 
 - `full_match` ran out of memory on JavaScript for long patterns. Building a validator took about 2 GB for a pattern of 40,000 characters, and four times that for one twice as long. Time and memory now grow in step with the length of the pattern, and short patterns build several times faster on JavaScript.
