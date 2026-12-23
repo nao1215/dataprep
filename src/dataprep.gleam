@@ -23,8 +23,6 @@
 //// ```
 ////
 
-import gleam/string_tree
-
 import gleam/bool
 import gleam/float
 import gleam/int
@@ -33,6 +31,7 @@ import gleam/option.{type Option, None, Some}
 import gleam/regexp.{type CompileError, type Regexp}
 import gleam/result
 import gleam/string
+import gleam/string_tree
 import non_empty_list.{type NonEmptyList}
 
 /// A check on a value of type `a` that fails with errors of type `e`.
