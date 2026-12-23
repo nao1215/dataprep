@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- `full_match` ran out of memory on JavaScript for long patterns. Building a validator took about 2 GB for a pattern of 40,000 characters and crashed Node at 80,000. Time and memory now grow in step with the length of the pattern, and short patterns build several times faster on JavaScript.
+- `full_match` ran out of memory on JavaScript for long patterns. Building a validator took about 2 GB for a pattern of 40,000 characters, and four times that for one twice as long. Time and memory now grow in step with the length of the pattern, and short patterns build several times faster on JavaScript.
 - `full_match` reads a pattern by codepoint. `(*ACCEPT)`, `(?R)` and `\Q` next to a character that joins its neighbour into one grapheme, such as U+0600 or a combining mark, were missed on Erlang, so `"\u{0600}(*ACCEPT)b"` accepted `"\u{0600}b"`.
 
 ## [0.28.0] - 2026-12-02
