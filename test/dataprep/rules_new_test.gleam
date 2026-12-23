@@ -251,6 +251,43 @@ pub fn full_match_too_large_when_wrapped_points_into_the_pattern_test() -> Nil {
   }
 }
 
+// --- full_match: long patterns ---
+//
+// The rewriter called `string.pop_grapheme` for every character, which on
+// JavaScript segments the whole rest of the pattern each time. A pattern of
+// 80,000 characters needed more than 6 GB there and Node aborted.
+
+pub fn full_match_long_class_test() -> Nil {
+  let pattern = "[" <> string.repeat("ab", times: 50_000) <> "]+"
+  let validator_under_test = full_match(pattern)
+  assert validator_under_test("abba") == Ok("abba")
+  assert validator_under_test("abc") == Error(non_empty_list.single(BadFormat))
+}
+
+pub fn full_match_long_literal_test() -> Nil {
+  let text = string.repeat("a", times: 30_000)
+  let validator_under_test = full_match(text)
+  assert validator_under_test(text) == Ok(text)
+  assert validator_under_test(text <> "a")
+    == Error(non_empty_list.single(BadFormat))
+}
+
+pub fn full_match_many_groups_test() -> Nil {
+  let pattern = string.repeat("(?:a)", times: 16_000)
+  let text = string.repeat("a", times: 16_000)
+  case dataprep.full_match(pattern: pattern, error: BadFormat) {
+    Ok(validator_under_test) -> {
+      assert validator_under_test(text) == Ok(text)
+      assert validator_under_test(text <> "a")
+        == Error(non_empty_list.single(BadFormat))
+    }
+    // PCRE refuses a pattern this large before it is rewritten.
+    Error(compile_error) -> {
+      assert compile_error.error == "regular expression is too large"
+    }
+  }
+}
+
 // --- full_match: pattern injection and the real end ---
 //
 // The pattern was spliced into `^(?:` <> pattern <> `)$`, so a pattern
