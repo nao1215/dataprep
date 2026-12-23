@@ -625,13 +625,9 @@ pub fn full_match(
   // PCRE accepts verbs such as `(*UTF)` only at the very start, so they stay
   // in front of the anchor.
   let #(verbs, body) = split_leading_verbs(pattern, "")
+  let body = characters(body)
   // A `\Q` quote left open would swallow the wrapper, so it is closed.
-  let close_quote = case
-    body
-    |> string.to_utf_codepoints
-    |> list.map(string.utf_codepoint_to_int)
-    |> ends_inside_quote(quoted: False)
-  {
+  let close_quote = case ends_inside_quote(body, quoted: False) {
     True -> "\\E"
     False -> ""
   }
@@ -691,56 +687,59 @@ const whole_pattern_group: String = "dataprep_whole_pattern"
 // comment in extended mode is read as pattern text: an item in it is
 // rewritten into another comment, and a bracket in it can hide a later item
 // from the rewrite, which then keeps the meaning it had before.
-fn rewrite_whole_pattern_items(pattern: String) -> #(String, Bool) {
-  rewrite_loop(
-    pattern,
-    Rewrite(done: string_tree.new(), lookarounds: [], recursion: False),
-  )
+fn rewrite_whole_pattern_items(pattern: List(String)) -> #(String, Bool) {
+  rewrite_loop(pattern, Rewrite(done: [], lookarounds: [], recursion: False))
 }
 
-// The text rewritten so far, whether each open group is a lookaround,
-// innermost first, and whether the pattern recurses into itself.
+// The pieces rewritten so far, last piece first, whether each open group is a
+// lookaround, innermost first, and whether the pattern recurses into itself.
 type Rewrite {
-  Rewrite(
-    done: string_tree.StringTree,
-    lookarounds: List(Bool),
-    recursion: Bool,
-  )
+  Rewrite(done: List(String), lookarounds: List(Bool), recursion: Bool)
 }
 
 fn emit(state: Rewrite, text: String) -> Rewrite {
-  Rewrite(..state, done: string_tree.append(state.done, text))
+  Rewrite(..state, done: [text, ..state.done])
 }
 
 fn open_group(state: Rewrite, text: String) -> Rewrite {
-  Rewrite(..emit(state, text), lookarounds: [False, ..state.lookarounds])
+  Rewrite(..state, done: [text, ..state.done], lookarounds: [
+    False,
+    ..state.lookarounds
+  ])
 }
 
 fn open_lookaround(state: Rewrite, text: String) -> Rewrite {
-  Rewrite(..emit(state, text), lookarounds: [True, ..state.lookarounds])
+  Rewrite(..state, done: [text, ..state.done], lookarounds: [
+    True,
+    ..state.lookarounds
+  ])
 }
 
-fn rewrite_loop(pattern: String, state: Rewrite) -> #(String, Bool) {
+fn close_group(state: Rewrite) -> Rewrite {
+  let lookarounds = case state.lookarounds {
+    [_, ..outer] -> outer
+    [] -> []
+  }
+  Rewrite(..state, done: [")", ..state.done], lookarounds:)
+}
+
+fn rewrite_loop(pattern: List(String), state: Rewrite) -> #(String, Bool) {
   case pattern {
-    "" -> #(string_tree.to_string(state.done), state.recursion)
-    "\\Q" <> rest -> {
-      let #(quoted, rest) = take_through(rest, "\\E")
+    [] -> #(string.concat(list.reverse(state.done)), state.recursion)
+    ["\\", "Q", ..rest] -> {
+      let #(quoted, rest) = take_through(rest, ["\\", "E"])
       rewrite_loop(rest, emit(state, "\\Q" <> quoted))
     }
-    "\\" <> rest ->
-      case string.pop_grapheme(rest) {
-        Ok(#(escaped, rest)) -> rewrite_loop(rest, emit(state, "\\" <> escaped))
-        Error(Nil) -> rewrite_loop("", emit(state, "\\"))
-      }
-    "[" <> rest -> {
+    ["\\", escaped, ..rest] -> rewrite_loop(rest, emit(state, "\\" <> escaped))
+    ["[", ..rest] -> {
       let #(class, rest) = take_class(rest)
       rewrite_loop(rest, emit(state, "[" <> class))
     }
-    "(?#" <> rest -> {
-      let #(comment, rest) = take_through(rest, ")")
+    ["(", "?", "#", ..rest] -> {
+      let #(comment, rest) = take_through(rest, [")"])
       rewrite_loop(rest, emit(state, "(?#" <> comment))
     }
-    "(?R)" <> rest | "(?0)" <> rest ->
+    ["(", "?", "R", ")", ..rest] | ["(", "?", "0", ")", ..rest] ->
       rewrite_loop(
         rest,
         Rewrite(
@@ -748,8 +747,8 @@ fn rewrite_loop(pattern: String, state: Rewrite) -> #(String, Bool) {
           recursion: True,
         ),
       )
-    "(*ACCEPT" <> rest -> {
-      let #(verb, rest) = take_through(rest, ")")
+    ["(", "*", "A", "C", "C", "E", "P", "T", ..rest] -> {
+      let #(verb, rest) = take_through(rest, [")"])
       let verb = "(*ACCEPT" <> verb
       case list.contains(state.lookarounds, True) {
         // In a lookaround it only ends the assertion.
@@ -761,45 +760,40 @@ fn rewrite_loop(pattern: String, state: Rewrite) -> #(String, Bool) {
           )
       }
     }
-    "(?=" <> rest -> rewrite_loop(rest, open_lookaround(state, "(?="))
-    "(?!" <> rest -> rewrite_loop(rest, open_lookaround(state, "(?!"))
-    "(?<=" <> rest -> rewrite_loop(rest, open_lookaround(state, "(?<="))
-    "(?<!" <> rest -> rewrite_loop(rest, open_lookaround(state, "(?<!"))
-    "(*" <> rest -> rewrite_star_item(rest, state)
-    "(" <> rest -> rewrite_loop(rest, open_group(state, "("))
-    ")" <> rest ->
-      rewrite_loop(
-        rest,
-        Rewrite(
-          ..emit(state, ")"),
-          lookarounds: list.drop(state.lookarounds, 1),
-        ),
-      )
-    _ ->
-      case string.pop_grapheme(pattern) {
-        Ok(#(first, rest)) -> rewrite_loop(rest, emit(state, first))
-        Error(Nil) -> rewrite_loop("", state)
-      }
+    ["(", "?", "=", ..rest] -> rewrite_loop(rest, open_lookaround(state, "(?="))
+    ["(", "?", "!", ..rest] -> rewrite_loop(rest, open_lookaround(state, "(?!"))
+    ["(", "?", "<", "=", ..rest] ->
+      rewrite_loop(rest, open_lookaround(state, "(?<="))
+    ["(", "?", "<", "!", ..rest] ->
+      rewrite_loop(rest, open_lookaround(state, "(?<!"))
+    ["(", "*", ..rest] -> rewrite_star_item(rest, state)
+    ["(", ..rest] -> rewrite_loop(rest, open_group(state, "("))
+    [")", ..rest] -> rewrite_loop(rest, close_group(state))
+    [first, ..rest] -> rewrite_loop(rest, emit(state, first))
   }
+}
+
+// The codepoints of a pattern, each as a string of its own. A list is walked
+// once, while `string.pop_grapheme` segments the whole rest of the string on
+// every call on JavaScript. Parentheses are common in patterns, and a literal
+// is cheaper than building the string.
+fn characters(pattern: String) -> List(String) {
+  pattern
+  |> string.to_utf_codepoints
+  |> list.map(fn(codepoint) {
+    case string.utf_codepoint_to_int(codepoint) {
+      0x28 -> "("
+      0x29 -> ")"
+      _ -> string.from_utf_codepoints([codepoint])
+    }
+  })
 }
 
 // After `(*`: a lowercase name with a colon opens a group, such as `(*pla:`
 // or `(*atomic:`. Anything else is a verb such as `(*MARK:x)`, which is not a
 // group.
-fn rewrite_star_item(rest: String, state: Rewrite) -> #(String, Bool) {
-  let group = case string.split_once(rest, on: ":") {
-    Ok(#(name, after)) ->
-      case
-        name != ""
-        && string.lowercase(name) == name
-        && !string.contains(name, ")")
-      {
-        True -> Ok(#(name, after))
-        False -> Error(Nil)
-      }
-    Error(Nil) -> Error(Nil)
-  }
-  case group {
+fn rewrite_star_item(rest: List(String), state: Rewrite) -> #(String, Bool) {
+  case group_name(rest, "") {
     Ok(#(name, after)) -> {
       let opener = "(*" <> name <> ":"
       let state = case list.contains(lookaround_names, name) {
@@ -809,9 +803,25 @@ fn rewrite_star_item(rest: String, state: Rewrite) -> #(String, Bool) {
       rewrite_loop(after, state)
     }
     Error(Nil) -> {
-      let #(verb, after) = take_through(rest, ")")
+      let #(verb, after) = take_through(rest, [")"])
       rewrite_loop(after, emit(state, "(*" <> verb))
     }
+  }
+}
+
+// The lowercase name before a `:`, and what follows the `:`.
+fn group_name(
+  text: List(String),
+  name: String,
+) -> Result(#(String, List(String)), Nil) {
+  case text {
+    [":", ..after] if name != "" ->
+      case string.lowercase(name) == name {
+        True -> Ok(#(name, after))
+        False -> Error(Nil)
+      }
+    [":", ..] | [")", ..] | [] -> Error(Nil)
+    [first, ..rest] -> group_name(rest, name <> first)
   }
 }
 
@@ -823,54 +833,82 @@ const lookaround_names: List(String) = [
 
 // The text up to and including the first `end`, and the rest. All of it when
 // `end` does not occur.
-fn take_through(text: String, end: String) -> #(String, String) {
-  case string.split_once(text, on: end) {
-    Ok(#(before, after)) -> #(before <> end, after)
-    Error(Nil) -> #(text, "")
+fn take_through(
+  text: List(String),
+  end: List(String),
+) -> #(String, List(String)) {
+  case split_after(in: text, end:, after: string_tree.new()) {
+    Ok(split) -> split
+    Error(Nil) -> #(string.concat(text), [])
+  }
+}
+
+// Splits `text` after the first `end`, which is one or two characters.
+fn split_after(
+  in text: List(String),
+  end end: List(String),
+  after done: string_tree.StringTree,
+) -> Result(#(String, List(String)), Nil) {
+  case text, end {
+    [], _ -> Error(Nil)
+    [first, ..rest], [last] if first == last ->
+      Ok(#(string_tree.to_string(string_tree.append(done, first)), rest))
+    [first, second, ..rest], [next, last] if first == next && second == last ->
+      Ok(#(
+        string_tree.to_string(string_tree.append(done, first <> second)),
+        rest,
+      ))
+    [first, ..rest], _ ->
+      split_after(in: rest, end:, after: string_tree.append(done, first))
   }
 }
 
 // The rest of a character class after its `[`, through the `]` that closes
 // it: a `]` right after `[` or `[^` is a literal, a backslash escapes the next
 // character and `[:alpha:]` is a POSIX class.
-fn take_class(text: String) -> #(String, String) {
+fn take_class(text: List(String)) -> #(String, List(String)) {
   let #(start, rest) = case text {
-    "^]" <> rest -> #("^]", rest)
-    "]" <> rest -> #("]", rest)
-    "^" <> rest -> #("^", rest)
+    ["^", "]", ..rest] -> #("^]", rest)
+    ["]", ..rest] -> #("]", rest)
+    ["^", ..rest] -> #("^", rest)
     _ -> #("", text)
   }
-  take_class_loop(rest, string_tree.from_string(start))
+  take_class_loop(in: rest, after: string_tree.from_string(start), posix: True)
 }
 
+// `posix` turns False once no `:]` is left, so the rest is not searched for
+// one again at every `[:`.
 fn take_class_loop(
-  text: String,
-  done: string_tree.StringTree,
-) -> #(String, String) {
+  in text: List(String),
+  after done: string_tree.StringTree,
+  posix posix: Bool,
+) -> #(String, List(String)) {
   case text {
-    "" -> #(string_tree.to_string(done), "")
-    "]" <> rest -> #(string_tree.to_string(string_tree.append(done, "]")), rest)
-    "[:" <> rest ->
-      case string.split_once(rest, on: ":]") {
+    [] -> #(string_tree.to_string(done), [])
+    ["]", ..rest] -> #(
+      string_tree.to_string(string_tree.append(done, "]")),
+      rest,
+    )
+    ["[", ":", ..rest] if posix -> {
+      let done = string_tree.append(done, "[:")
+      case split_after(in: rest, end: [":", "]"], after: string_tree.new()) {
         Ok(#(name, after)) ->
-          take_class_loop(after, string_tree.append(done, "[:" <> name <> ":]"))
-        Error(Nil) -> take_class_loop(rest, string_tree.append(done, "[:"))
+          take_class_loop(
+            in: after,
+            after: string_tree.append(done, name),
+            posix: True,
+          )
+        Error(Nil) -> take_class_loop(in: rest, after: done, posix: False)
       }
-    "\\" <> rest ->
-      case string.pop_grapheme(rest) {
-        Ok(#(escaped, rest)) ->
-          take_class_loop(rest, string_tree.append(done, "\\" <> escaped))
-        Error(Nil) -> #(
-          string_tree.to_string(string_tree.append(done, "\\")),
-          "",
-        )
-      }
-    _ ->
-      case string.pop_grapheme(text) {
-        Ok(#(first, rest)) ->
-          take_class_loop(rest, string_tree.append(done, first))
-        Error(Nil) -> #(string_tree.to_string(done), "")
-      }
+    }
+    ["\\", escaped, ..rest] ->
+      take_class_loop(
+        in: rest,
+        after: string_tree.append(done, "\\" <> escaped),
+        posix:,
+      )
+    [first, ..rest] ->
+      take_class_loop(in: rest, after: string_tree.append(done, first), posix:)
   }
 }
 
@@ -907,16 +945,16 @@ fn is_start_verb(name: String) -> Bool {
   })
 }
 
-// Whether a `\Q` quote is still open at the end of the pattern, read as a
-// list of codepoints. Inside a quote only `\E` is special; outside it a
-// backslash escapes the next character.
-fn ends_inside_quote(codepoints: List(Int), quoted quoted: Bool) -> Bool {
-  case codepoints, quoted {
+// Whether a `\Q` quote is still open at the end of the pattern. Inside a
+// quote only `\E` is special; outside it a backslash escapes the next
+// character.
+fn ends_inside_quote(pattern: List(String), quoted quoted: Bool) -> Bool {
+  case pattern, quoted {
     [], _ -> quoted
-    [0x5C, 0x45, ..rest], True -> ends_inside_quote(rest, quoted: False)
+    ["\\", "E", ..rest], True -> ends_inside_quote(rest, quoted: False)
     [_, ..rest], True -> ends_inside_quote(rest, quoted: True)
-    [0x5C, 0x51, ..rest], False -> ends_inside_quote(rest, quoted: True)
-    [0x5C, _, ..rest], False | [_, ..rest], False ->
+    ["\\", "Q", ..rest], False -> ends_inside_quote(rest, quoted: True)
+    ["\\", _, ..rest], False | [_, ..rest], False ->
       ends_inside_quote(rest, quoted: False)
   }
 }
