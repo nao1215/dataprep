@@ -10,7 +10,7 @@
 {"file":"src/dataprep.gleam","line":534,"column":20,"function":"min_float","mutator":">=. -> >.","text":"predicate(fn(x) { x >=. min }, otherwise: error)","status":"KILLED"},
 {"file":"src/dataprep.gleam","line":547,"column":20,"function":"max_float","mutator":"<=. -> <.","text":"predicate(fn(x) { x <=. max }, otherwise: error)","status":"KILLED"},
 {"file":"src/dataprep.gleam","line":633,"column":29,"function":"full_match","mutator":"False -> True","text":"|> ends_inside_quote(quoted: False)","status":"LIVED"},
-{"file":"src/dataprep.gleam","line":673,"column":25,"function":"full_match","mutator":"- -> +","text":"wrapped_error.byte_index - string.byte_size(prefix),","status":"LIVED"},
+{"file":"src/dataprep.gleam","line":673,"column":25,"function":"full_match","mutator":"- -> +","text":"wrapped_error.byte_index - bit_array.byte_size(<<prefix:utf8>>),","status":"KILLED"},
 {"file":"src/dataprep.gleam","line":697,"column":61,"function":"rewrite_whole_pattern_items","mutator":"False -> True","text":"Rewrite(done: string_tree.new(), lookarounds: [], recursion: False),","status":"LIVED"},
 {"file":"src/dataprep.gleam","line":716,"column":43,"function":"open_group","mutator":"False -> True","text":"Rewrite(..emit(state, text), lookarounds: [False, ..state.lookarounds])","status":"KILLED"},
 {"file":"src/dataprep.gleam","line":720,"column":43,"function":"open_lookaround","mutator":"True -> False","text":"Rewrite(..emit(state, text), lookarounds: [True, ..state.lookarounds])","status":"KILLED"},
